@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8">
+  <title>Tábla</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      background: #f5f5f5;
+      overflow-x: hidden;
+    }
+    header {
+      background: #3f51b5;
+      color: white;
+      padding: 10px;
+      text-align: center;
+    }
+    .hidden { display: none; }
+    .container {
+      max-width: 900px;
+      margin: 30px auto;
+      padding: 20px;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+      transition: all 0.5s ease;
+    }
+    button {
+      padding: 10px 20px;
+      margin: 5px;
+      border: none;
+      border-radius: 8px;
+      background: #3f51b5;
+      color: white;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+    button:hover { background: #303f9f; }
+    textarea {
+      width: 100%;
+      height: 200px;
+    }
+    .fade-in { animation: fade 0.6s; }
+    @keyframes fade {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>📘 Tábla</h1>
+  </header>
+
+  <!-- Bejelentkezés -->
+  <div id="login" class="container fade-in">
+    <h2>Bejelentkezés</h2>
+    <p>Válassz szerepkört:</p>
+    <button onclick="chooseRole('diak')">Diák</button>
+    <button onclick="showVerification('tanar')">Tanár</button>
+    <button onclick="showVerification('igazgato')">Igazgató</button>
+  </div>
+
+  <!-- Verifikáció -->
+  <div id="verify" class="container hidden fade-in">
+    <h2>Szöveg ellenőrzés</h2>
+    <p>Kérlek írj legalább 20 sort szöveget, hogy igazold, nem AI vagy gyerek:</p>
+    <textarea id="verificationText"></textarea><br>
+    <button onclick="checkVerification()">Ellenőrzés</button>
+    <button onclick="backToLogin()">Vissza</button>
+  </div>
+
+  <!-- Diák oldal -->
+  <div id="diakPage" class="container hidden fade-in">
+    <h2>🎓 Diák felület</h2>
+    <p id="orarendDiak">Órarend: nincs még megadva.</p>
+    <p id="jegyekDiak">Jegyek: nincs jegy.</p>
+    <button onclick="logout()">Kijelentkezés</button>
+  </div>
+
+  <!-- Tanár oldal -->
+  <div id="tanarPage" class="container hidden fade-in">
+    <h2>👩‍🏫 Tanár felület</h2>
+    <h3>Órarend</h3>
+    <p id="orarendTanar">Nincs órarend.</p>
+    <h3>Jegyek beírása</h3>
+    <input type="text" id="diakNev" placeholder="Diák neve">
+    <input type="text" id="jegy" placeholder="Jegy">
+    <button onclick="addGrade()">Jegy hozzáadása</button>
+    <button onclick="logout()">Kijelentkezés</button>
+  </div>
+
+  <!-- Igazgató oldal -->
+  <div id="igazgatoPage" class="container hidden fade-in">
+    <h2>🏫 Igazgatói felület</h2>
+    <h3>Új óra hozzáadása</h3>
+    <input type="text" id="osztaly" placeholder="Osztály">
+    <input type="text" id="tantargy" placeholder="Tantárgy">
+    <input type="text" id="tanarNev" placeholder="Tanár neve">
+    <button onclick="addClass()">Óra hozzáadása</button>
+    <h3>Aktuális órarend</h3>
+    <ul id="orarendList"></ul>
+    <button onclick="logout()">Kijelentkezés</button>
+  </div>
+
+  <script>
+    let currentRole = null;
+    let orarend = [];
+    let jegyek = [];
+
+    function chooseRole(role) {
+      currentRole = role;
+      localStorage.setItem("role", role);
+      document.getElementById("login").classList.add("hidden");
+      if (role === "diak") {
+        document.getElementById("diakPage").classList.remove("hidden");
+        renderOrarend();
+        renderJegyek();
+      }
+    }
+
+    function showVerification(role) {
+      currentRole = role;
+      localStorage.setItem("role", role);
+      document.getElementById("login").classList.add("hidden");
+      document.getElementById("verify").classList.remove("hidden");
+    }
+
+    function checkVerification() {
+      let text = document.getElementById("verificationText").value.trim();
+      let lines = text.split("\n").filter(l => l.trim() !== "");
+      if (lines.length >= 20) {
+        document.getElementById("verify").classList.add("hidden");
+        if (currentRole === "tanar") {
+          document.getElementById("tanarPage").classList.remove("hidden");
+          renderOrarend();
+        } else if (currentRole === "igazgato") {
+          document.getElementById("igazgatoPage").classList.remove("hidden");
+          renderOrarend();
+        }
+      } else {
+        alert("Legalább 20 sor kell!");
+      }
+    }
+
+    function backToLogin() {
+      currentRole = null;
+      localStorage.removeItem("role");
+      document.getElementById("verify").classList.add("hidden");
+      document.getElementById("login").classList.remove("hidden");
+    }
+
+    function logout() {
+      currentRole = null;
+      localStorage.removeItem("role");
+      document.querySelectorAll(".container").forEach(el => el.classList.add("hidden"));
+      document.getElementById("login").classList.remove("hidden");
+    }
+
+    function addClass() {
+      let osztaly = document.getElementById("osztaly").value.trim();
+      let tantargy = document.getElementById("tantargy").value.trim();
+      let tanar = document.getElementById("tanarNev").value.trim();
+      if (osztaly && tantargy && tanar) {
+        orarend.push({ osztaly, tantargy, tanar });
+        renderOrarend();
+        document.getElementById("osztaly").value = "";
+        document.getElementById("tantargy").value = "";
+        document.getElementById("tanarNev").value = "";
+      }
+    }
+
+    function renderOrarend() {
+      let list = document.getElementById("orarendList");
+      list.innerHTML = "";
+      orarend.forEach(o => {
+        let li = document.createElement("li");
+        li.textContent = `${o.osztaly} - ${o.tantargy} (${o.tanar})`;
+        list.appendChild(li);
+      });
+
+      document.getElementById("orarendDiak").innerText = 
+        orarend.length ? "Órarend: " + orarend.map(o => `${o.osztaly}-${o.tantargy}`).join(", ") : "Nincs órarend.";
+      document.getElementById("orarendTanar").innerText = 
+        orarend.length ? orarend.map(o => `${o.osztaly}-${o.tantargy}`).join(", ") : "Nincs órarend.";
+    }
+
+    function addGrade() {
+      let nev = document.getElementById("diakNev").value.trim();
+      let jegy = document.getElementById("jegy").value.trim();
+      if (nev && jegy) {
+        jegyek.push({ nev, jegy });
+        renderJegyek();
+        document.getElementById("diakNev").value = "";
+        document.getElementById("jegy").value = "";
+      }
+    }
+
+    function renderJegyek() {
+      document.getElementById("jegyekDiak").innerText =
+        jegyek.length ? "Jegyek: " + jegyek.map(j => `${j.nev}: ${j.jegy}`).join(", ") : "Nincs jegy.";
+    }
+
+    // visszatérés bejelentkezett szerephez
+    window.onload = () => {
+      let role = localStorage.getItem("role");
+      if (role) {
+        if (role === "diak") chooseRole("diak");
+        else if (role === "tanar" || role === "igazgato") {
+          showVerification(role);
+        }
+      }
+    };
+  </script>
+</body>
+</html>
